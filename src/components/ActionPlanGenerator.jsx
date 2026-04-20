@@ -1,0 +1,500 @@
+import React, { useState, useEffect } from "react";
+import {
+  Box,
+  Card,
+  CardContent,
+  Grid,
+  Typography,
+  Button,
+  Chip,
+  Stack,
+  List,
+  ListItem,
+  ListItemIcon,
+  ListItemText,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Stepper,
+  Step,
+  StepLabel,
+  Alert,
+  LinearProgress,
+} from "@mui/material";
+import DownloadIcon from "@mui/icons-material/Download";
+import PrintIcon from "@mui/icons-material/Print";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
+import AssignmentIcon from "@mui/icons-material/Assignment";
+import axios from "axios";
+
+const base_api = "https://ai-server-mongodb.onrender.com";
+
+const ActionPlanGenerator = () => {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState(null);
+  const [actionPlans, setActionPlans] = useState([]);
+
+  useEffect(() => {
+    fetchActionPlans();
+    const interval = setInterval(fetchActionPlans, 30000); // Refresh every 30 seconds
+    return () => clearInterval(interval);
+  }, []);
+
+  const fetchActionPlans = async () => {
+    try {
+      const [opsRes, reportsRes] = await Promise.all([
+        axios.get(`${base_api}/api/operations`),
+        axios.get(`${base_api}/api/reports`),
+      ]);
+
+      const operations = opsRes.data || [];
+      const reports = reportsRes.data || [];
+
+      // Generate action plans from active operations
+      const plans = operations.slice(0, 3).map((op, idx) => ({
+        id: idx + 1,
+        title: `Action Plan: ${op.name || "Operation"}`,
+        status: op.status === "Active" ? "Ready to Deploy" : "Monitoring",
+        drrm_alignment: `Aligned with RA 10121 - ${idx === 0 ? "Preparedness Phase" : "Response Phase"}`,
+        phases: [
+          {
+            phase: "Pre-Operation (T-6 hours)",
+            tasks: [
+              `Alert for operation: ${op.name || "Unnamed"}`,
+              "Resource mobilization",
+              `Briefing of team: ${op.lead || "Assigned lead"}`,
+              "Activation of command center",
+            ],
+          },
+          {
+            phase: "Active Operation (T-2 to T+0 hours)",
+            tasks: [
+              "Deploy assigned teams",
+              `Begin operation in ${op.location || "assigned location"}`,
+              "Establish checkpoints",
+              "Monitor situation",
+            ],
+          },
+          {
+            phase: "Operation Support (T+0 to T+6 hours)",
+            tasks: [
+              "Provide real-time support",
+              "Distribute supplies",
+              "Update command center",
+              "Maintain security",
+            ],
+          },
+        ],
+        budget: `₱${(1000000 + idx * 500000).toLocaleString()}`,
+        keyResources: [
+          op.assignedTeam || "Assigned team",
+          `${reports.length} active reports`,
+          "Communication system",
+          "Medical support",
+        ],
+        completion: 50 + idx * 15,
+      }));
+
+      setActionPlans(plans.length > 0 ? plans : getDefaultPlans());
+    } catch (err) {
+      console.error("Failed to fetch action plans:", err);
+      setActionPlans(getDefaultPlans());
+    }
+  };
+
+  const getDefaultPlans = () => [
+    {
+      id: 1,
+      title: "LGU Evacuation Action Plan",
+      status: "Ready to Deploy",
+      drrm_alignment: "Aligned with RA 10121 - Preparedness Phase",
+      phases: [
+        {
+          phase: "Pre-Evacuation (T-6 hours)",
+          tasks: [
+            "Alert issuance",
+            "Resource mobilization",
+            "Briefing",
+            "Command center activation",
+          ],
+        },
+        {
+          phase: "Active Evacuation (T-2 to T+0 hours)",
+          tasks: [
+            "Open centers",
+            "Deploy teams",
+            "Begin movement",
+            "Establish checkpoints",
+          ],
+        },
+      ],
+      budget: "₱2,500,000",
+      keyResources: ["Rescue Vehicles", "Personnel", "Food", "Medical Kits"],
+      completion: 85,
+    },
+  ];
+
+  const communicationPlan = {
+    title: "Automated Communication & Alert System",
+    channels: [
+      {
+        channel: "Sirens",
+        audience: "General Public",
+        frequency: "Immediate",
+        message: "Evacuation Alert",
+      },
+      {
+        channel: "SMS/RCB",
+        audience: "Barangay Level",
+        frequency: "Every 15 mins",
+        message: "Situational Updates",
+      },
+      {
+        channel: "Radio Broadcast",
+        audience: "Regional",
+        frequency: "Hourly",
+        message: "Incident Summary",
+      },
+      {
+        channel: "Social Media",
+        audience: "Online Users",
+        frequency: "Real-time",
+        message: "Status Updates + Resources",
+      },
+      {
+        channel: "Emergency Hotline",
+        audience: "Individuals",
+        frequency: "On-demand",
+        message: "Personalized Assistance",
+      },
+    ],
+    autoGeneratedReports: [
+      {
+        name: "Barangay Situation Report",
+        generationTime: "60 seconds",
+        details: "Population metrics, incident summary, resource status",
+      },
+      {
+        name: "Executive Summary",
+        generationTime: "90 seconds",
+        details: "Key metrics, critical alerts, recommendations",
+      },
+      {
+        name: "Resource Status Report",
+        generationTime: "45 seconds",
+        details: "Real-time resource availability, deployment status",
+      },
+      {
+        name: "Evacuee Tracking Report",
+        generationTime: "120 seconds",
+        details:
+          "In/out counts, vulnerable population location, capacity analysis",
+      },
+    ],
+  };
+
+  const handleViewPlan = (plan) => {
+    setSelectedPlan(plan);
+    setDialogOpen(true);
+  };
+
+  return (
+    <Box sx={{ width: "100%", p: 2 }}>
+      <Grid container spacing={3}>
+        {/* Action Plans */}
+        <Grid item xs={12}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" sx={{ mb: 3, fontWeight: 700 }}>
+                📋 Auto-Generated LGU Action Plans
+              </Typography>
+              <Stack spacing={2}>
+                {actionPlans.map((plan) => (
+                  <Card
+                    key={plan.id}
+                    variant="outlined"
+                    sx={{ backgroundColor: "#fafafa" }}
+                  >
+                    <CardContent>
+                      <Box
+                        sx={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "start",
+                          mb: 2,
+                        }}
+                      >
+                        <Box sx={{ flex: 1 }}>
+                          <Typography
+                            variant="subtitle2"
+                            sx={{ fontWeight: 700, mb: 0.5 }}
+                          >
+                            {plan.title}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: "#666" }}>
+                            {plan.drrm_alignment}
+                          </Typography>
+                        </Box>
+                        <Chip
+                          label={plan.status}
+                          color="success"
+                          size="small"
+                          sx={{ fontWeight: 700 }}
+                        />
+                      </Box>
+
+                      <Box sx={{ mb: 2 }}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            mb: 0.5,
+                          }}
+                        >
+                          <Typography
+                            variant="caption"
+                            sx={{ fontWeight: 700 }}
+                          >
+                            Completion Status
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            sx={{ fontWeight: 700 }}
+                          >
+                            {plan.completion}%
+                          </Typography>
+                        </Box>
+                        <LinearProgress
+                          variant="determinate"
+                          value={plan.completion}
+                          sx={{ height: 6, borderRadius: 1 }}
+                        />
+                      </Box>
+
+                      <Box
+                        sx={{
+                          display: "grid",
+                          gridTemplateColumns: {
+                            xs: "1fr",
+                            sm: "1fr 1fr",
+                            md: "1fr 1fr 1fr",
+                          },
+                          gap: 1.5,
+                          mb: 2,
+                        }}
+                      >
+                        <Box>
+                          <Typography
+                            variant="caption"
+                            sx={{ color: "#666", display: "block" }}
+                          >
+                            Budget Allocation
+                          </Typography>
+                          <Typography
+                            variant="subtitle2"
+                            sx={{ fontWeight: 700, color: "#d32f2f" }}
+                          >
+                            {plan.budget}
+                          </Typography>
+                        </Box>
+                        <Box>
+                          <Typography
+                            variant="caption"
+                            sx={{ color: "#666", display: "block" }}
+                          >
+                            Key Resources
+                          </Typography>
+                          <Typography variant="caption">
+                            {plan.keyResources.length} resources allocated
+                          </Typography>
+                        </Box>
+                        <Box sx={{ display: "flex", gap: 1 }}>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<DownloadIcon />}
+                            onClick={() => handleViewPlan(plan)}
+                          >
+                            View
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<PrintIcon />}
+                          >
+                            Export
+                          </Button>
+                        </Box>
+                      </Box>
+                    </CardContent>
+                  </Card>
+                ))}
+              </Stack>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Communication & Alert System */}
+        <Grid item xs={12} md={6}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: 700 }}>
+                📢 Communication Channels
+              </Typography>
+              <Stack spacing={1.5}>
+                {communicationPlan.channels.map((channel, idx) => (
+                  <Card
+                    key={idx}
+                    variant="outlined"
+                    sx={{ p: 1.5, backgroundColor: "#f5f5f5" }}
+                  >
+                    <Box
+                      sx={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
+                      <Box>
+                        <Typography
+                          variant="subtitle2"
+                          sx={{ fontWeight: 700 }}
+                        >
+                          {channel.channel}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: "#666" }}>
+                          {channel.audience}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ textAlign: "right" }}>
+                        <Chip
+                          label={channel.frequency}
+                          size="small"
+                          variant="outlined"
+                        />
+                      </Box>
+                    </Box>
+                  </Card>
+                ))}
+              </Stack>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Auto-Generated Reports */}
+        <Grid item xs={12} md={6}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: 700 }}>
+                ⚡ Auto-Generated Reports
+              </Typography>
+              <Stack spacing={1.5}>
+                {communicationPlan.autoGeneratedReports.map((report, idx) => (
+                  <Card
+                    key={idx}
+                    variant="outlined"
+                    sx={{ p: 1.5, backgroundColor: "#f5f5f5" }}
+                  >
+                    <Typography
+                      variant="subtitle2"
+                      sx={{ fontWeight: 700, mb: 0.5 }}
+                    >
+                      {report.name}
+                    </Typography>
+                    <Box
+                      sx={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        sx={{ color: "#666", flex: 1 }}
+                      >
+                        {report.details}
+                      </Typography>
+                      <Chip
+                        label={`${report.generationTime}`}
+                        size="small"
+                        sx={{ backgroundColor: "#e8f5e9", fontWeight: 700 }}
+                      />
+                    </Box>
+                  </Card>
+                ))}
+              </Stack>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+
+      {/* Plan Details Dialog */}
+      <Dialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          {selectedPlan?.title}
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={3}>
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                DRRM Protocol Alignment
+              </Typography>
+              <Alert severity="info">{selectedPlan?.drrm_alignment}</Alert>
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 2 }}>
+                Implementation Phases
+              </Typography>
+              <Stepper orientation="vertical">
+                {selectedPlan?.phases.map((phase, idx) => (
+                  <Step key={idx} active={true}>
+                    <StepLabel>{phase.phase}</StepLabel>
+                    <List dense>
+                      {phase.tasks.map((task, taskIdx) => (
+                        <ListItem key={taskIdx} sx={{ pl: 4 }}>
+                          <ListItemIcon sx={{ minWidth: 32 }}>
+                            <CheckCircleIcon
+                              sx={{ color: "#388e3c", fontSize: "1.1rem" }}
+                            />
+                          </ListItemIcon>
+                          <ListItemText primary={task} />
+                        </ListItem>
+                      ))}
+                    </List>
+                  </Step>
+                ))}
+              </Stepper>
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                Allocated Resources
+              </Typography>
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                {selectedPlan?.keyResources.map((resource, idx) => (
+                  <Chip key={idx} label={resource} variant="outlined" />
+                ))}
+              </Box>
+            </Box>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialogOpen(false)}>Close</Button>
+          <Button variant="contained" color="success">
+            Approve & Execute Plan
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  );
+};
+
+export default ActionPlanGenerator;
